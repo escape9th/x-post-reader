@@ -149,7 +149,7 @@ MCP 工具清单（`get_tweet` / `get_replies` / `get_thread` / `get_timeline` /
 ## 局限 / Limitations（实话）
 
 - **只读** —— 不能发推、点赞、关注。
-- **搜索是浅索引** —— 免费搜索接口经常返回空/404，别当完整索引；找具体内容用"读链接"最稳。
+- **搜索目前不可用** —— 公开 FxEmbed 部署已禁用 X 搜索，`search`/`search-users` 对任何查询都返回 503（上游限制，不是查无结果，命令会明确报错）；恢复前找具体内容用"读链接"/时间线最稳。Search is currently unavailable upstream (HTTP 503), not merely a shallow index.
 - 无 DM / 私密内容，只有公开内容。
 - 镜像 API 免费但限流（约 1000 次/分钟）；互动数据是抓取时刻的快照。
 - 虽然不是局限但还是别让大肥鱼看片
