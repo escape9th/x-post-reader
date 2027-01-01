@@ -67,6 +67,18 @@ class TimelineRetryTest(unittest.TestCase):
         self.assertEqual(str(cm.exception), "error: HTTP 404")
         self.assertEqual(stub.call_count, 4)  # 1 try + 3 bounded retries
 
+    def test_other_profile_404_is_not_retried(self):
+        for command in ("media", "followers", "following"):
+            with self.subTest(command=command):
+                stub = mock.Mock(side_effect=http_error(404))
+                with mock.patch.object(xpost, "get", stub), \
+                     mock.patch.object(xpost.time, "sleep") as sleep:
+                    with self.assertRaises(SystemExit) as cm:
+                        xpost.main([command, "missing"])
+                self.assertIn("HTTP 404", str(cm.exception))
+                self.assertEqual(stub.call_count, 1)
+                sleep.assert_not_called()
+
     def test_429_is_never_retried(self):
         stub = mock.Mock(side_effect=http_error(429, "rate limited"))
         with mock.patch.object(xpost, "get", stub):

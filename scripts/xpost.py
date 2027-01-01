@@ -14,8 +14,8 @@ Usage:
   xpost.py following <handle>                list of accounts they follow
   xpost.py user <handle>                     profile
   xpost.py trending [--count N]              trending topics
-  xpost.py search <query> [--count N]        search posts (may return empty)
-  xpost.py search-users <query>              search people
+  xpost.py search <query> [--count N]        search posts (currently unavailable upstream)
+  xpost.py search-users <query>              search people (currently unavailable upstream)
   xpost.py batch <file>                      read many posts (one URL/id per line)
 
 Environment:
@@ -273,7 +273,7 @@ def cmd_timeline(args):
 def cmd_media(args):
     h = args.handle.lstrip("@")
     d = get_json(f"{V2}/profile/{h}/media?count={args.count}",
-                 retry_statuses=(404, 500, 502))
+                 retry_statuses=(500, 502))
     for s in (d.get("results") or []):
         print(_status_line(s))
     print(_cursor_hint(d))
@@ -282,7 +282,7 @@ def cmd_media(args):
 def _people_list(args, which):
     h = args.handle.lstrip("@")
     d = get_json(f"{V2}/profile/{h}/{which}?count={args.count}",
-                 retry_statuses=(404, 500, 502))
+                 retry_statuses=(500, 502))
     res = d.get("results") or []
     print(f"@{h} {which}: {len(res)}")
     for it in res:
@@ -405,13 +405,13 @@ def main(argv=None):
     tr.add_argument("--count", type=int, default=20)
     tr.set_defaults(fn=cmd_trending)
 
-    s = sub.add_parser("search", help="search posts (may be empty)")
+    s = sub.add_parser("search", help="search posts (currently unavailable upstream)")
     s.add_argument("query")
     s.add_argument("--count", type=int, default=20)
     s.add_argument("--feed", default="latest", choices=["latest", "top"])
     s.set_defaults(fn=cmd_search)
 
-    su = sub.add_parser("search-users", help="search people")
+    su = sub.add_parser("search-users", help="search people (currently unavailable upstream)")
     su.add_argument("query")
     su.add_argument("--count", type=int, default=20)
     su.set_defaults(fn=cmd_search_users)
