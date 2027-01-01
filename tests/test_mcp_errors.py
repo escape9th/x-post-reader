@@ -56,6 +56,20 @@ class MCPErrorTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ToolError, "HTTP 429"):
                 await self.call("search", query="test")
 
+    async def test_people_lists_accept_flat_and_wrapped_users(self):
+        user = {"screen_name": "SpaceX", "followers": 1}
+        for name, key, args in (
+            ("get_followers", "followers", {"handle": "NASA"}),
+            ("get_following", "following", {"handle": "NASA"}),
+            ("search_users", "users", {"query": "SpaceX"}),
+        ):
+            for item in (user, {"user": user}):
+                with self.subTest(tool=name, item=item):
+                    body = json.dumps({"results": [item]}).encode()
+                    with mock.patch.object(self.server.xpost, "get", return_value=body):
+                        result = await self.call(name, **args)
+                    self.assertEqual(result[key], [user])
+
     async def test_media_and_people_404_do_not_retry(self):
         for name in ("get_media", "get_following", "get_followers"):
             with self.subTest(tool=name):

@@ -130,7 +130,7 @@ def get_followers(handle: str, count: int = 50) -> str:
     """List a user's followers. Read-only."""
     d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/followers?count={count}",
                        retry_statuses=(500, 502))
-    return _dump({"followers": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
+    return _dump({"followers": [it.get("user") or it for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
 @mcp.tool()
@@ -138,7 +138,7 @@ def get_following(handle: str, count: int = 50) -> str:
     """List the accounts a user follows. Read-only."""
     d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/following?count={count}",
                        retry_statuses=(500, 502))
-    return _dump({"following": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
+    return _dump({"following": [it.get("user") or it for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
 @mcp.tool()
@@ -186,7 +186,7 @@ def search_users(query: str, count: int = 20) -> str:
         if e.code == 404:
             return _dump({"users": [], "note": "search returned no results / not indexed"})
         _err(f"HTTP {e.code} - {xpost.http_error_message(e)}")
-    return _dump({"users": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
+    return _dump({"users": [it.get("user") or it for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
 if __name__ == "__main__":
