@@ -121,7 +121,7 @@ def get_timeline(handle: str, count: int = 20, include_replies: bool = False) ->
 def get_media(handle: str, count: int = 20) -> str:
     """List a user's posts that contain media. Read-only."""
     d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/media?count={count}",
-                       retry_statuses=(404, 500, 502))
+                       retry_statuses=(500, 502))
     return _dump([_compact(s) for s in (d.get("results") or [])])
 
 
@@ -129,7 +129,7 @@ def get_media(handle: str, count: int = 20) -> str:
 def get_followers(handle: str, count: int = 50) -> str:
     """List a user's followers. Read-only."""
     d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/followers?count={count}",
-                       retry_statuses=(404, 500, 502))
+                       retry_statuses=(500, 502))
     return _dump({"followers": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
@@ -137,7 +137,7 @@ def get_followers(handle: str, count: int = 50) -> str:
 def get_following(handle: str, count: int = 50) -> str:
     """List the accounts a user follows. Read-only."""
     d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/following?count={count}",
-                       retry_statuses=(404, 500, 502))
+                       retry_statuses=(500, 502))
     return _dump({"following": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
@@ -159,14 +159,13 @@ def get_trending(count: int = 20) -> str:
 def search(query: str, count: int = 20, feed: str = "latest") -> str:
     """Search X/Twitter posts. NOTE: search is currently disabled on the
     public FxEmbed API (HTTP 503 for every query); that returns an explicit
-    search_unavailable error, distinct from an empty result. Read-only."""
+    MCP tool error, distinct from an empty result. Read-only."""
     q = urllib.parse.urlencode({"q": query, "count": count, "feed": feed})
     try:
         d = xpost.get_json(f"{xpost.V2}/search?{q}")
     except urllib.error.HTTPError as e:
         if e.code == 503:
-            return _dump({"results": [], "error": "search_unavailable",
-                          "message": xpost.SEARCH_UNAVAILABLE})
+            _err(xpost.SEARCH_UNAVAILABLE)
         if e.code == 404:
             return _dump({"results": [], "note": "search returned no results / not indexed"})
         _err(f"HTTP {e.code} - {xpost.http_error_message(e)}")
@@ -183,8 +182,7 @@ def search_users(query: str, count: int = 20) -> str:
         d = xpost.get_json(f"{xpost.V2}/search/users?{q}")
     except urllib.error.HTTPError as e:
         if e.code == 503:
-            return _dump({"users": [], "error": "search_unavailable",
-                          "message": xpost.SEARCH_UNAVAILABLE})
+            _err(xpost.SEARCH_UNAVAILABLE)
         if e.code == 404:
             return _dump({"users": [], "note": "search returned no results / not indexed"})
         _err(f"HTTP {e.code} - {xpost.http_error_message(e)}")

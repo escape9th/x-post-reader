@@ -5,7 +5,7 @@ A drop-in [Agent Skill](https://agentskills.io) + **MCP server** + CLI for
 Claude Code, Codex, Cursor, and any MCP/agent client.
 
 **无需 API key、无需登录、免费**地让 AI Agent 读取和浏览 X/Twitter（推特）：
-读推文、看评论、翻时间线、查热门、搜帖子。
+读推文、看评论、翻时间线、查热门。搜索功能目前受上游限制，详情见下方。
 
 > 关键词 / Keywords：twitter api without key · read tweets without login ·
 > x.com scraper · twitter scraping · twitter replies · tweet comments ·
@@ -21,6 +21,8 @@ Claude Code, Codex, Cursor, and any MCP/agent client.
 
 ## 能力 / What it can do（全部免费、无 key、无登录）
 
+> **搜索暂不可用 / Search currently unavailable:** FxEmbed 的帖子搜索与用户搜索接口返回 HTTP 503，不是没有匹配结果。See [upstream status in the API docs](https://docs.fxembed.com/api/twitter/operations/2search/).
+
 | 能力 Capability | 命令 Command |
 |---|---|
 | 读一条推文（含长文全文、媒体、浏览数）Read a post (full text, media, views, X Article) | `xpost.py tweet <url-or-id>` |
@@ -31,7 +33,7 @@ Claude Code, Codex, Cursor, and any MCP/agent client.
 | 粉丝 / 关注 Followers / following | `xpost.py followers\|following <handle>` |
 | 用户资料 Profile | `xpost.py user <handle>` |
 | 热门话题 Trending topics | `xpost.py trending` |
-| 搜帖子 / 搜人 Search posts / people | `xpost.py search\|search-users <query>` |
+| 搜帖子 / 搜人 Search posts / people（暂不可用 / unavailable） | `xpost.py search\|search-users <query>` |
 | 批量读链接 Batch-hydrate many URLs | `xpost.py batch urls.txt` |
 
 ## 实例 / Examples
@@ -88,7 +90,7 @@ python scripts/xpost.py trending --count 10
 - KOLs  (Business & finance · Trending)
 ```
 
-**5. 搜人 / 搜帖子**
+**5. 搜人 / 搜帖子（暂不可用 / unavailable）**
 
 ```bash
 python scripts/xpost.py search-users "OpenAI"
@@ -149,7 +151,7 @@ MCP 工具清单（`get_tweet` / `get_replies` / `get_thread` / `get_timeline` /
 ## 局限 / Limitations（实话）
 
 - **只读** —— 不能发推、点赞、关注。
-- **搜索目前不可用** —— 公开 FxEmbed 部署已禁用 X 搜索，`search`/`search-users` 对任何查询都返回 503（上游限制，不是查无结果，命令会明确报错）；恢复前找具体内容用"读链接"/时间线最稳。Search is currently unavailable upstream (HTTP 503), not merely a shallow index.
+- **搜索目前不可用** —— 公开 FxEmbed 部署已禁用 X 搜索，`search`/`search-users` 对任何查询都返回 503（上游限制，不是查无结果，命令会明确报错）；恢复前优先读取已知帖子链接；时间线等接口也可能有间歇性故障。Search is currently unavailable upstream (HTTP 503), not merely a shallow index.
 - 无 DM / 私密内容，只有公开内容。
 - 镜像 API 免费但限流（约 1000 次/分钟）；互动数据是抓取时刻的快照。
 - 虽然不是局限但还是别让大肥鱼看片

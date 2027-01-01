@@ -44,7 +44,9 @@ args = ["C:\\path\\to\\x-post-reader\\mcp\\server.py"]
 | `get_followers(handle, count)` / `get_following` | 粉丝 / 关注 |
 | `get_user(handle)` | 用户资料 |
 | `get_trending(count)` | 热门话题 |
-| `search(query, count, feed)` | 搜帖子（浅索引，可能空） |
-| `search_users(query, count)` | 搜人 |
+| `search(query, count, feed)` | 搜帖子（上游暂不可用，503） |
+| `search_users(query, count)` | 搜人（上游暂不可用，503） |
 
 全部只读、无 key、无登录。代理：自动读 `HTTP_PROXY`/`HTTPS_PROXY` 和 Windows 系统代理。
+
+搜索接口暂不可用时会返回 MCP 工具错误，而非成功的空结果。详见 [FxEmbed API](https://docs.fxembed.com/api/twitter/operations/2search/)。

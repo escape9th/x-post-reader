@@ -1,6 +1,6 @@
 ---
 name: x-post-reader
-description: Read and browse X/Twitter without login or an API key - read a post (including long-form X Articles), unroll threads, read replies and comments, list a user's timeline, followers and following, see trending topics, and search posts. Use when the user asks to read a tweet or post, look at someone's replies or recent posts, find posts on a topic, or browse X/Twitter, or when fetching x.com URLs returns an empty page, a login wall, or a "fetch failed" error.
+description: Read and browse X/Twitter without login or an API key - read a post (including long-form X Articles), unroll threads, read replies and comments, list a user's timeline, followers and following, see trending topics, and search posts when the upstream search API is available. Use when the user asks to read a tweet or post, look at someone's replies or recent posts, find posts on a topic, or browse X/Twitter, or when fetching x.com URLs returns an empty page, a login wall, or a "fetch failed" error.
 ---
 
 # Read & Browse X/Twitter
@@ -19,7 +19,7 @@ domains are not blocked in China). Rate limit is ~1000 req/min.
 - Unrolling a **thread**
 - Looking at a **user's recent posts** (their timeline) or **followers/following**
 - Seeing what's **trending**
-- **Searching** for posts or people
+- **Searching** for posts or people only when upstream search becomes available
 - Batch-hydrating a list of URLs
 
 Do NOT use for: posting/tweeting (read-only), or Bluesky (use api.fxbsky.app).
@@ -38,7 +38,7 @@ python scripts/xpost.py followers <handle> / following <handle>
 python scripts/xpost.py user <handle>
 python scripts/xpost.py trending --count 20
 python scripts/xpost.py search "query" --count 20          # currently 503 upstream
-python scripts/xpost.py search-users "query"
+python scripts/xpost.py search-users "query"                    # currently 503 upstream
 python scripts/xpost.py batch urls.txt
 ```
 
@@ -56,7 +56,7 @@ If you cannot run the script, replicate the endpoints below with your HTTP tool.
 | Followers / following | `/2/profile/<handle>/followers` · `/following` |
 | Profile | `/2/profile/<handle>` |
 | Trending | `/2/trends?count=N` |
-| Search posts / people | `/2/search?q=...` · `/2/search/users?q=...` |
+| Search posts / people (currently unavailable) | `/2/search?q=...` · `/2/search/users?q=...` |
 
 Response shapes:
 - single post: `{"status": {...}, "thread": [...]}`
@@ -70,7 +70,7 @@ Response shapes:
   disabled on the public FxEmbed deployment ("X/Twitter search is unavailable
   due to current API limitations"; the FxEmbed docs mark both operations
   "Currently unavailable"). That is not an empty result and retrying will not
-  help; fall back to reading a specific post or a user's timeline/media.
+  help; fall back to reading a known post URL or, if available, a user's timeline/media. Do not invent search results.
 - `timeline` can intermittently return 404/500 for accounts that exist; the
   script retries those transient statuses a couple of times before failing.
 - On Windows, PowerShell `>` redirect re-encodes output to UTF-16; capture stdout
