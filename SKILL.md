@@ -37,7 +37,7 @@ python scripts/xpost.py media <handle>
 python scripts/xpost.py followers <handle> / following <handle>
 python scripts/xpost.py user <handle>
 python scripts/xpost.py trending --count 20
-python scripts/xpost.py search "query" --count 20          # may return empty
+python scripts/xpost.py search "query" --count 20          # currently 503 upstream
 python scripts/xpost.py search-users "query"
 python scripts/xpost.py batch urls.txt
 ```
@@ -66,8 +66,13 @@ Response shapes:
 ## Common mistakes
 
 - Fetching `x.com` directly → empty JS shell / `fetch failed`. Use the mirror API.
-- `search` returns 404/empty for many queries — the free index is shallow. Do not
-  treat empty as "nothing exists"; fall back to reading a specific post.
+- `search` / `search-users` currently always fail with HTTP 503 — search is
+  disabled on the public FxEmbed deployment ("X/Twitter search is unavailable
+  due to current API limitations"; the FxEmbed docs mark both operations
+  "Currently unavailable"). That is not an empty result and retrying will not
+  help; fall back to reading a specific post or a user's timeline/media.
+- `timeline` can intermittently return 404/500 for accounts that exist; the
+  script retries those transient statuses a couple of times before failing.
 - On Windows, PowerShell `>` redirect re-encodes output to UTF-16; capture stdout
   directly, or pipe `| Out-File -Encoding utf8`.
 - Reusing one HTTP connection behind a proxy can 401; open a fresh request per call.

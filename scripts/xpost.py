@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -53,8 +54,50 @@ def get(url, timeout=30):
         return r.read()
 
 
-def get_json(url, timeout=30):
-    return json.loads(get(url, timeout).decode("utf-8"))
+def get_json(url, timeout=30, retry_statuses=(), retries=3):
+    """GET JSON, optionally retrying transient upstream statuses.
+
+    Some profile endpoints (notably /2/profile/<handle>/statuses) are
+    flaky on the public deployment: the identical URL alternates between
+    200, 404 (empty results, no message) and 500 within seconds for
+    accounts that exist. Callers that know a status is transient for
+    their endpoint can opt into a small bounded retry. Never retry 429
+    (rate limited) or 503 from the search endpoints (feature disabled,
+    see SEARCH_UNAVAILABLE).
+    """
+    attempt = 0
+    while True:
+        try:
+            return json.loads(get(url, timeout).decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code not in retry_statuses or attempt >= retries:
+                raise
+            attempt += 1
+            time.sleep(attempt)  # 1s, 2s, then 3s
+
+
+def http_error_message(e):
+    """Best-effort extraction of the upstream JSON `message` from an HTTPError."""
+    try:
+        return json.loads(e.read().decode("utf-8")).get("message") or ""
+    except Exception:
+        return ""
+
+
+# The public FxEmbed deployment currently disables X search entirely:
+# /2/search and /2/search/users return HTTP 503 ("X/Twitter search is
+# unavailable due to current API limitations") for every query, and the
+# FxEmbed API docs mark both operations "Currently unavailable". That is
+# an upstream feature switch, not a bad query and not an empty result
+# set, so surface it as such instead of crashing with a traceback or
+# pretending nothing matched.
+SEARCH_UNAVAILABLE = (
+    "search is currently unavailable on the public FxEmbed API "
+    "(HTTP 503: X/Twitter search is unavailable due to current API "
+    "limitations). This is an upstream limitation, not an empty result; "
+    "retrying will not help until FxEmbed re-enables search. "
+    "Read a specific post URL or a user's timeline/media instead."
+)
 
 
 def parse_ref(value):
@@ -216,7 +259,10 @@ def cmd_timeline(args):
         "count": args.count,
         "with_replies": "1" if args.replies else "0",
     })
-    d = get_json(f"{V2}/profile/{h}/statuses?{q}")
+    # statuses is intermittently 404/500 for existing accounts (see
+    # get_json); a genuinely unknown handle still errors after retries.
+    d = get_json(f"{V2}/profile/{h}/statuses?{q}",
+                 retry_statuses=(404, 500, 502))
     res = d.get("results") or []
     print(f"@{h}: {len(res)} posts")
     for s in res:
@@ -226,7 +272,8 @@ def cmd_timeline(args):
 
 def cmd_media(args):
     h = args.handle.lstrip("@")
-    d = get_json(f"{V2}/profile/{h}/media?count={args.count}")
+    d = get_json(f"{V2}/profile/{h}/media?count={args.count}",
+                 retry_statuses=(404, 500, 502))
     for s in (d.get("results") or []):
         print(_status_line(s))
     print(_cursor_hint(d))
@@ -234,7 +281,8 @@ def cmd_media(args):
 
 def _people_list(args, which):
     h = args.handle.lstrip("@")
-    d = get_json(f"{V2}/profile/{h}/{which}?count={args.count}")
+    d = get_json(f"{V2}/profile/{h}/{which}?count={args.count}",
+                 retry_statuses=(404, 500, 502))
     res = d.get("results") or []
     print(f"@{h} {which}: {len(res)}")
     for it in res:
@@ -271,6 +319,8 @@ def cmd_search(args):
         if e.code == 404:
             print("no results (free search may not index this query)")
             return
+        if e.code == 503:
+            raise SystemExit(f"error: {SEARCH_UNAVAILABLE}")
         raise
     res = d.get("results") or []
     print(f"search '{args.query}': {len(res)} results")
@@ -282,7 +332,15 @@ def cmd_search(args):
 
 def cmd_search_users(args):
     q = urllib.parse.urlencode({"q": args.query, "count": args.count})
-    d = get_json(f"{V2}/search/users?{q}")
+    try:
+        d = get_json(f"{V2}/search/users?{q}")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            print("no results (free search may not index this query)")
+            return
+        if e.code == 503:
+            raise SystemExit(f"error: {SEARCH_UNAVAILABLE}")
+        raise
     for it in (d.get("results") or []):
         u = it.get("user") or it
         print(f"  @{u.get('screen_name')}  {u.get('name')}  followers={u.get('followers')}")
@@ -363,7 +421,13 @@ def main(argv=None):
     b.set_defaults(fn=cmd_batch)
 
     args = p.parse_args(argv)
-    args.fn(args)
+    try:
+        args.fn(args)
+    except urllib.error.HTTPError as e:
+        detail = http_error_message(e)
+        raise SystemExit(f"error: HTTP {e.code}" + (f" - {detail}" if detail else ""))
+    except urllib.error.URLError as e:
+        raise SystemExit(f"error: network - {e.reason}")
 
 
 if __name__ == "__main__":

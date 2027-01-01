@@ -12,6 +12,7 @@ Run (stdio transport):
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -111,28 +112,32 @@ def get_timeline(handle: str, count: int = 20, include_replies: bool = False) ->
     """List a user's recent posts (their timeline). Read-only."""
     h = handle.lstrip("@")
     q = urllib.parse.urlencode({"count": count, "with_replies": "1" if include_replies else "0"})
-    d = xpost.get_json(f"{xpost.V2}/profile/{h}/statuses?{q}")
+    d = xpost.get_json(f"{xpost.V2}/profile/{h}/statuses?{q}",
+                       retry_statuses=(404, 500, 502))
     return _dump({"posts": [_compact(s) for s in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
 @mcp.tool()
 def get_media(handle: str, count: int = 20) -> str:
     """List a user's posts that contain media. Read-only."""
-    d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/media?count={count}")
+    d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/media?count={count}",
+                       retry_statuses=(404, 500, 502))
     return _dump([_compact(s) for s in (d.get("results") or [])])
 
 
 @mcp.tool()
 def get_followers(handle: str, count: int = 50) -> str:
     """List a user's followers. Read-only."""
-    d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/followers?count={count}")
+    d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/followers?count={count}",
+                       retry_statuses=(404, 500, 502))
     return _dump({"followers": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
 @mcp.tool()
 def get_following(handle: str, count: int = 50) -> str:
     """List the accounts a user follows. Read-only."""
-    d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/following?count={count}")
+    d = xpost.get_json(f"{xpost.V2}/profile/{handle.lstrip('@')}/following?count={count}",
+                       retry_statuses=(404, 500, 502))
     return _dump({"following": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
@@ -152,22 +157,37 @@ def get_trending(count: int = 20) -> str:
 
 @mcp.tool()
 def search(query: str, count: int = 20, feed: str = "latest") -> str:
-    """Search X/Twitter posts. NOTE: the free index is shallow and often returns
-    empty; treat empty results as 'not indexed', not 'nothing exists'. Read-only."""
+    """Search X/Twitter posts. NOTE: search is currently disabled on the
+    public FxEmbed API (HTTP 503 for every query); that returns an explicit
+    search_unavailable error, distinct from an empty result. Read-only."""
     q = urllib.parse.urlencode({"q": query, "count": count, "feed": feed})
     try:
         d = xpost.get_json(f"{xpost.V2}/search?{q}")
-    except Exception:
-        return _dump({"results": [], "note": "search returned no results / not indexed"})
+    except urllib.error.HTTPError as e:
+        if e.code == 503:
+            return _dump({"results": [], "error": "search_unavailable",
+                          "message": xpost.SEARCH_UNAVAILABLE})
+        if e.code == 404:
+            return _dump({"results": [], "note": "search returned no results / not indexed"})
+        _err(f"HTTP {e.code} - {xpost.http_error_message(e)}")
     return _dump({"results": [_compact(it.get("status") or it) for it in (d.get("results") or [])],
                   "cursor": d.get("cursor")})
 
 
 @mcp.tool()
 def search_users(query: str, count: int = 20) -> str:
-    """Search X/Twitter users by name or handle. Read-only."""
+    """Search X/Twitter users by name or handle. NOTE: currently disabled
+    upstream (HTTP 503), like post search. Read-only."""
     q = urllib.parse.urlencode({"q": query, "count": count})
-    d = xpost.get_json(f"{xpost.V2}/search/users?{q}")
+    try:
+        d = xpost.get_json(f"{xpost.V2}/search/users?{q}")
+    except urllib.error.HTTPError as e:
+        if e.code == 503:
+            return _dump({"users": [], "error": "search_unavailable",
+                          "message": xpost.SEARCH_UNAVAILABLE})
+        if e.code == 404:
+            return _dump({"users": [], "note": "search returned no results / not indexed"})
+        _err(f"HTTP {e.code} - {xpost.http_error_message(e)}")
     return _dump({"users": [it.get("user") for it in (d.get("results") or [])], "cursor": d.get("cursor")})
 
 
